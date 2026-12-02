@@ -3,6 +3,7 @@
 #pragma once
 
 #include "types.h"
+#include <sys/types.h>  // off_t
 
 // ---- resolved at runtime via sceKernelDlsym ----
 namespace ps4 {

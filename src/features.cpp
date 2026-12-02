@@ -11,35 +11,35 @@
 
 // ---- math helpers ----
 static inline float vec_dist(const FVector& a, const FVector& b) {
-    float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+    float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
     return sqrtf(dx*dx + dy*dy + dz*dz);
 }
 
 static inline float vec_dist_2d(const FVector& a, const FVector& b) {
-    float dx = a.x - b.x, dy = a.y - b.y;
+    float dx = a.X - b.X, dy = a.Y - b.Y;
     return sqrtf(dx*dx + dy*dy);
 }
 
 static inline FVector vec_sub(const FVector& a, const FVector& b) {
-    return { a.x - b.x, a.y - b.y, a.z - b.z };
+    return { a.X - b.X, a.Y - b.Y, a.Z - b.Z };
 }
 
 static inline FVector vec_add(const FVector& a, const FVector& b) {
-    return { a.x + b.x, a.y + b.y, a.z + b.z };
+    return { a.X + b.X, a.Y + b.Y, a.Z + b.Z };
 }
 
 static inline FVector vec_scale(const FVector& a, float s) {
-    return { a.x * s, a.y * s, a.z * s };
+    return { a.X * s, a.Y * s, a.Z * s };
 }
 
 static inline float vec_len(const FVector& v) {
-    return sqrtf(v.x*v.x + v.y*v.y + v.z*v.z);
+    return sqrtf(v.X*v.X + v.Y*v.Y + v.Z*v.Z);
 }
 
 static inline FVector vec_normalize(const FVector& v) {
     float l = vec_len(v);
     if (l < 0.0001f) return { 0, 0, 0 };
-    return { v.x/l, v.y/l, v.z/l };
+    return { v.X/l, v.Y/l, v.Z/l };
 }
 
 static inline float deg2rad(float d) { return d * 3.14159265f / 180.0f; }
@@ -48,17 +48,17 @@ static inline float rad2deg(float r) { return r * 180.0f / 3.14159265f; }
 static inline FRotator look_at(const FVector& from, const FVector& to) {
     FVector d = vec_sub(to, from);
     FRotator r;
-    r.pitch = rad2deg(atan2f(d.z, sqrtf(d.x*d.x + d.y*d.y)));
-    r.yaw   = rad2deg(atan2f(d.y, d.x));
-    r.roll  = 0;
+    r.Pitch = rad2deg(atan2f(d.Z, sqrtf(d.X*d.X + d.Y*d.Y)));
+    r.Yaw   = rad2deg(atan2f(d.Y, d.X));
+    r.Roll  = 0;
     return r;
 }
 
 static inline FVector forward_vector(const FRotator& rot) {
-    float cp = cosf(deg2rad(rot.pitch));
-    float sp = sinf(deg2rad(rot.pitch));
-    float cy = cosf(deg2rad(rot.yaw));
-    float sy = sinf(deg2rad(rot.yaw));
+    float cp = cosf(deg2rad(rot.Pitch));
+    float sp = sinf(deg2rad(rot.Pitch));
+    float cy = cosf(deg2rad(rot.Yaw));
+    float sy = sinf(deg2rad(rot.Yaw));
     return { cp * cy, cp * sy, sp };
 }
 
@@ -173,7 +173,7 @@ bool resolve_offsets() {
 
     // resolve UE4 function pointers
     #define RESOLVE_FN(field, cls, name) \
-        g_off.field = ue4::find_function(cls, name)
+        g_off.field = ue4::find_function(ue4::find_class(cls), name)
 
     RESOLVE_FN(fn_set_actor_location,       "Actor",              "K2_SetActorLocation");
     RESOLVE_FN(fn_set_world_location,       "SceneComponent",     "K2_SetWorldLocation");
@@ -390,8 +390,8 @@ void tick_fly() {
     FVector fwd = forward_vector(rot);
     FVector new_loc = vec_add(game::g_local.location, vec_scale(fwd, cfg.fly_speed * 100.0f));
 
-    if (cfg.no_underground && new_loc.z < 0.0f) {
-        new_loc.z = 100.0f;
+    if (cfg.no_underground && new_loc.Z < 0.0f) {
+        new_loc.Z = 100.0f;
     }
 
     set_location(new_loc);
@@ -420,7 +420,7 @@ void tick_teleport() {
     FVector fwd = forward_vector(rot);
     FVector dest = vec_add(game::g_local.location, vec_scale(fwd, cfg.tp_speed * 100.0f));
 
-    if (cfg.no_underground && dest.z < 0.0f) dest.z = 100.0f;
+    if (cfg.no_underground && dest.Z < 0.0f) dest.Z = 100.0f;
 
     switch (cfg.tp_mode) {
     case 0: // instant
@@ -462,7 +462,7 @@ void tick_hop() {
     s_last_hop = now;
 
     FVector loc = game::g_local.location;
-    loc.z += cfg.hop_size;
+    loc.Z += cfg.hop_size;
     set_location(loc);
 }
 
@@ -484,9 +484,9 @@ void* find_best_target(float& out_dist) {
 
         // FOV check
         FRotator look_rot = look_at(game::g_local.location, p.location);
-        float dyaw = fabsf(look_rot.yaw - game::g_local.rotation.yaw);
+        float dyaw = fabsf(look_rot.Yaw - game::g_local.rotation.Yaw);
         if (dyaw > 180.0f) dyaw = 360.0f - dyaw;
-        float dpitch = fabsf(look_rot.pitch - game::g_local.rotation.pitch);
+        float dpitch = fabsf(look_rot.Pitch - game::g_local.rotation.Pitch);
         float angle = sqrtf(dyaw*dyaw + dpitch*dpitch);
         if (angle > cfg.fov) continue;
 
@@ -518,7 +518,7 @@ FVector get_bone_location(void* pawn, int bone_id) {
 
     FVector loc = game::read_vec(root, game::g_off.comp_relative_location);
     if (bone_id == 98) { // head
-        loc.z += 70.0f;  // approximate head offset
+        loc.Z += 70.0f;  // approximate head offset
     }
     return loc;
 }
@@ -560,7 +560,7 @@ void tick_aim() {
 
     int bone = config::g_cfg.aim.head ? 98 : 67; // head or chest
     FVector target_pos = get_bone_location(target, bone);
-    if (target_pos.x == 0 && target_pos.y == 0 && target_pos.z == 0) return;
+    if (target_pos.X == 0 && target_pos.Y == 0 && target_pos.Z == 0) return;
 
     FRotator desired = look_at(game::g_local.location, target_pos);
 
@@ -569,13 +569,13 @@ void tick_aim() {
         float s = 1.0f / config::g_cfg.aim.smooth;
         FRotator current = game::g_local.rotation;
 
-        float dp = desired.pitch - current.pitch;
-        float dy = desired.yaw - current.yaw;
+        float dp = desired.Pitch - current.Pitch;
+        float dy = desired.Yaw - current.Yaw;
         if (dy > 180.0f) dy -= 360.0f;
         if (dy < -180.0f) dy += 360.0f;
 
-        desired.pitch = current.pitch + dp * s;
-        desired.yaw = current.yaw + dy * s;
+        desired.Pitch = current.Pitch + dp * s;
+        desired.Yaw = current.Yaw + dy * s;
     }
 
     // apply via SetControlRotation
@@ -595,19 +595,19 @@ static bool world_to_screen(const FVector& world, float& sx, float& sy,
     FVector fwd = forward_vector(cam_rot);
 
     // dot product for depth check
-    float dot = delta.x * fwd.x + delta.y * fwd.y + delta.z * fwd.z;
+    float dot = delta.X * fwd.X + delta.Y * fwd.Y + delta.Z * fwd.Z;
     if (dot < 1.0f) return false; // behind camera
 
     // simplified projection
-    float cy = cosf(deg2rad(-cam_rot.yaw));
-    float sy_v = sinf(deg2rad(-cam_rot.yaw));
-    float cp = cosf(deg2rad(cam_rot.pitch));
-    float sp = sinf(deg2rad(cam_rot.pitch));
+    float cy = cosf(deg2rad(-cam_rot.Yaw));
+    float sy_v = sinf(deg2rad(-cam_rot.Yaw));
+    float cp = cosf(deg2rad(cam_rot.Pitch));
+    float sp = sinf(deg2rad(cam_rot.Pitch));
 
     // rotate delta into camera space
-    float rx = delta.x * cy + delta.y * sy_v;
-    float ry = -delta.x * sy_v + delta.y * cy;
-    float rz_temp = delta.z;
+    float rx = delta.X * cy + delta.Y * sy_v;
+    float ry = -delta.X * sy_v + delta.Y * cy;
+    float rz_temp = delta.Z;
     float rz = rz_temp * cp - rx * sp;
     rx = rz_temp * sp + rx * cp;
 
@@ -709,7 +709,7 @@ void draw_chest_esp(void* canvas) {
 
         // check if already searched
         if (config::g_cfg.esp.chest_esp_hide_opened && game::g_off.container_already_searched) {
-            bool searched = ue4::read_bool_prop(obj, game::g_off.container_already_searched, 0, 1);
+            bool searched = ue4::read_bool_prop(obj, game::g_off.container_already_searched, 1);
             if (searched) continue;
         }
 
@@ -839,7 +839,7 @@ void tour_find_next_target() {
 
         // skip opened
         if (cfg.skip_opened && game::g_off.container_already_searched) {
-            bool searched = ue4::read_bool_prop(obj, game::g_off.container_already_searched, 0, 1);
+            bool searched = ue4::read_bool_prop(obj, game::g_off.container_already_searched, 1);
             if (searched) continue;
         }
 
@@ -858,7 +858,7 @@ void tour_find_next_target() {
         }
 
         // water check
-        if (cfg.nowater && loc.z < 0.0f) continue;
+        if (cfg.nowater && loc.Z < 0.0f) continue;
 
         if (d < best_dist) {
             best_dist = d;
@@ -895,7 +895,7 @@ void tick_tour() {
 
     // move toward target
     FVector dest = s_tour_target_loc;
-    dest.z += cfg.hover_m * 100.0f; // hover above
+    dest.Z += cfg.hover_m * 100.0f; // hover above
 
     FVector dir = vec_sub(dest, game::g_local.location);
     float speed = config::g_cfg.move.fly_speed * 100.0f;
@@ -1117,10 +1117,10 @@ void tick_storm_avoid() {
         // if outside safe zone, teleport toward center
         if (dist_to_center > radius * 0.9f) {
             FVector dir = vec_sub(center, game::g_local.location);
-            dir.z = 0;
+            dir.Z = 0;
             dir = vec_normalize(dir);
             FVector safe = vec_add(game::g_local.location, vec_scale(dir, 500.0f));
-            safe.z = game::g_local.location.z;
+            safe.Z = game::g_local.location.Z;
             set_location(safe);
         }
         break;
@@ -1132,9 +1132,9 @@ void tick_water_guard() {
     if (!game::g_local.pawn) return;
 
     // if below sea level, push up
-    if (game::g_local.location.z < 50.0f) {
+    if (game::g_local.location.Z < 50.0f) {
         FVector loc = game::g_local.location;
-        loc.z = 200.0f;
+        loc.Z = 200.0f;
         set_location(loc);
     }
 }
@@ -1152,7 +1152,7 @@ void snap_to_ground() {
 
     FVector start = game::g_local.location;
     FVector end = start;
-    end.z -= 50000.0f; // trace down 500m
+    end.Z -= 50000.0f; // trace down 500m
 
     struct {
         void*     world;
@@ -1177,8 +1177,8 @@ void snap_to_ground() {
     ue4::process_event(nullptr, game::g_off.fn_line_trace_single, &params);
 
     if (params.ret) {
-        FVector ground = params.hit.impact_point;
-        ground.z += 100.0f; // stand above ground
+        FVector ground = params.hit.impact_point();
+        ground.Z += 100.0f; // stand above ground
         set_location(ground);
     }
 }
@@ -1323,7 +1323,7 @@ FVector get_camera_location() {
     if (game::g_off.fn_get_camera_location) {
         FVector result = {};
         ue4::process_event(pcm, game::g_off.fn_get_camera_location, &result);
-        if (result.x != 0 || result.y != 0 || result.z != 0) return result;
+        if (result.X != 0 || result.Y != 0 || result.Z != 0) return result;
     }
 
     // fallback: read location from camera manager's root component
@@ -1380,8 +1380,8 @@ FVector get_bone_location_by_name(void* mesh, const char* bone_name) {
             break;
         }
     }
-    params.socket_name.index = name_idx;
-    params.socket_name.number = 0;
+    params.socket_name.ComparisonIndex = name_idx;
+    params.socket_name.Number = 0;
 
     ue4::process_event(mesh, fn, &params);
     return params.result;
@@ -1396,12 +1396,12 @@ bool world_to_screen(const FVector& world, float& sx, float& sy) {
     // manual W2S projection using camera transform
     FVector delta = vec_sub(world, cam_loc);
 
-    float cp = cosf(deg2rad(cam_rot.pitch));
-    float sp = sinf(deg2rad(cam_rot.pitch));
-    float cy = cosf(deg2rad(cam_rot.yaw));
-    float sy_v = sinf(deg2rad(cam_rot.yaw));
-    float cr = cosf(deg2rad(cam_rot.roll));
-    float sr = sinf(deg2rad(cam_rot.roll));
+    float cp = cosf(deg2rad(cam_rot.Pitch));
+    float sp = sinf(deg2rad(cam_rot.Pitch));
+    float cy = cosf(deg2rad(cam_rot.Yaw));
+    float sy_v = sinf(deg2rad(cam_rot.Yaw));
+    float cr = cosf(deg2rad(cam_rot.Roll));
+    float sr = sinf(deg2rad(cam_rot.Roll));
 
     // forward / right / up vectors from rotation
     FVector fwd = { cp * cy, cp * sy_v, sp };
@@ -1420,11 +1420,11 @@ bool world_to_screen(const FVector& world, float& sx, float& sy) {
                    -(sy_v * sp * cr - cy * sr),
                    cp * cr };
 
-    float dot_fwd = delta.x * ax.x + delta.y * ax.y + delta.z * ax.z;
+    float dot_fwd = delta.X * ax.X + delta.Y * ax.Y + delta.Z * ax.Z;
     if (dot_fwd < 1.0f) return false;  // behind camera
 
-    float dot_right = delta.x * ay.x + delta.y * ay.y + delta.z * ay.z;
-    float dot_up    = delta.x * az.x + delta.y * az.y + delta.z * az.z;
+    float dot_right = delta.X * ay.X + delta.Y * ay.Y + delta.Z * ay.Z;
+    float dot_up    = delta.X * az.X + delta.Y * az.Y + delta.Z * az.Z;
 
     // get FOV
     float fov_rad = deg2rad(90.0f);  // default
@@ -1477,14 +1477,14 @@ void tick_silent_aim() {
         if (dt > 0 && dt < 1000 && s_last_time != 0) {
             float dt_s = dt / 1000.0f;
             FVector cur_vel = {
-                (target_loc.x - s_last_pos.x) / dt_s,
-                (target_loc.y - s_last_pos.y) / dt_s,
-                (target_loc.z - s_last_pos.z) / dt_s
+                (target_loc.X - s_last_pos.X) / dt_s,
+                (target_loc.Y - s_last_pos.Y) / dt_s,
+                (target_loc.Z - s_last_pos.Z) / dt_s
             };
             // EMA smoothing (alpha = 0.3)
-            s_velocity.x = s_velocity.x * 0.7f + cur_vel.x * 0.3f;
-            s_velocity.y = s_velocity.y * 0.7f + cur_vel.y * 0.3f;
-            s_velocity.z = s_velocity.z * 0.7f + cur_vel.z * 0.3f;
+            s_velocity.X = s_velocity.X * 0.7f + cur_vel.X * 0.3f;
+            s_velocity.Y = s_velocity.Y * 0.7f + cur_vel.Y * 0.3f;
+            s_velocity.Z = s_velocity.Z * 0.7f + cur_vel.Z * 0.3f;
         }
 
         s_last_pos = target_loc;
@@ -1492,9 +1492,9 @@ void tick_silent_aim() {
 
         // lead by predict_ms
         float lead_s = config::g_cfg.combat.predict_ms / 1000.0f;
-        target_loc.x += s_velocity.x * lead_s;
-        target_loc.y += s_velocity.y * lead_s;
-        target_loc.z += s_velocity.z * lead_s;
+        target_loc.X += s_velocity.X * lead_s;
+        target_loc.Y += s_velocity.Y * lead_s;
+        target_loc.Z += s_velocity.Z * lead_s;
     }
 
     // write the aimed rotation to ControlRotation
@@ -1511,8 +1511,8 @@ void tick_silent_aim() {
                                                      game::g_off.ctrl_control_rotation);
             float smooth = config::g_cfg.aim.smooth;
             if (smooth < 1.0f) smooth = 1.0f;
-            cur.pitch += (aim_rot.pitch - cur.pitch) / smooth;
-            cur.yaw   += (aim_rot.yaw - cur.yaw) / smooth;
+            cur.Pitch += (aim_rot.Pitch - cur.Pitch) / smooth;
+            cur.Yaw   += (aim_rot.Yaw - cur.Yaw) / smooth;
             ue4::write_prop(game::g_local.controller,
                            game::g_off.ctrl_control_rotation, cur);
         }
@@ -1828,7 +1828,7 @@ void tick_boneless() {
         char buf[32];
         ue4::fname_to_string(i, buf, sizeof(buf));
         if (strcmp(buf, "spine_01") == 0) {
-            params.bone_name.index = i;
+            params.bone_name.ComparisonIndex = i;
             break;
         }
     }
@@ -1852,8 +1852,8 @@ void tick_fun_mods() {
                 uint32_t vel_off = game::g_off.cmc_max_walk_speed - 4 * sizeof(float);
                 // approximate: flip X and Y each tick
                 FVector vel = ue4::read_prop<FVector>(cmc, vel_off);
-                vel.x = -vel.x;
-                vel.y = -vel.y;
+                vel.X = -vel.X;
+                vel.Y = -vel.Y;
                 ue4::write_prop<FVector>(cmc, vel_off, vel);
             }
         }
@@ -1867,7 +1867,7 @@ void tick_fun_mods() {
             if (cmc) {
                 uint32_t vel_off = game::g_off.cmc_max_walk_speed - 4 * sizeof(float);
                 FVector vel = ue4::read_prop<FVector>(cmc, vel_off);
-                vel.z = 0.0f;
+                vel.Z = 0.0f;
                 ue4::write_prop<FVector>(cmc, vel_off, vel);
             }
         }
@@ -1878,8 +1878,8 @@ void tick_fun_mods() {
         if (game::g_off.ctrl_control_rotation) {
             FRotator rot = ue4::read_prop<FRotator>(game::g_local.controller,
                                                      game::g_off.ctrl_control_rotation);
-            rot.yaw += 25.0f;
-            if (rot.yaw > 360.0f) rot.yaw -= 360.0f;
+            rot.Yaw += 25.0f;
+            if (rot.Yaw > 360.0f) rot.Yaw -= 360.0f;
             ue4::write_prop(game::g_local.controller,
                            game::g_off.ctrl_control_rotation, rot);
         }
@@ -1905,9 +1905,9 @@ void tick_fun_mods() {
         if (game::g_off.fn_execute_console_cmd && game::g_world) {
             struct { FString cmd; } params;
             static wchar_t cmd[] = L"grass.Enable 0";
-            params.cmd.data = cmd;
-            params.cmd.count = 15;
-            params.cmd.max = 16;
+            params.cmd.Data = cmd;
+            params.cmd.Count = 15;
+            params.cmd.Max = 16;
             ue4::process_event(game::g_world, game::g_off.fn_execute_console_cmd, &params);
             s_grass_set = true;
         }
@@ -1915,9 +1915,9 @@ void tick_fun_mods() {
         if (game::g_off.fn_execute_console_cmd && game::g_world) {
             struct { FString cmd; } params;
             static wchar_t cmd[] = L"grass.Enable 1";
-            params.cmd.data = cmd;
-            params.cmd.count = 15;
-            params.cmd.max = 16;
+            params.cmd.Data = cmd;
+            params.cmd.Count = 15;
+            params.cmd.Max = 16;
             ue4::process_event(game::g_world, game::g_off.fn_execute_console_cmd, &params);
             s_grass_set = false;
         }
@@ -1963,10 +1963,10 @@ void goto_cannon() {
     }
 
     if (found) {
-        best_pos.z += 200.0f;  // hover above
+        best_pos.Z += 200.0f;  // hover above
         set_location(best_pos);
         config::log("gotocannon: flew to %.0f %.0f %.0f (%.0f uu)",
-                    best_pos.x, best_pos.y, best_pos.z, best_dist);
+                    best_pos.X, best_pos.Y, best_pos.Z, best_dist);
     } else {
         config::log("gotocannon: no usable cannon");
     }
@@ -2007,9 +2007,9 @@ static void apply_material_overlay(void* target_mesh, const char* material_path)
         FString path;
         void*   result;
     } load_params;
-    load_params.path.data = wpath;
-    load_params.path.count = plen + 1;
-    load_params.path.max = 256;
+    load_params.path.Data = wpath;
+    load_params.path.Count = plen + 1;
+    load_params.path.Max = 256;
     load_params.result = nullptr;
 
     // try loading through the asset system
@@ -2195,7 +2195,7 @@ void draw_health_bars(void* canvas) {
 
         // project head position for bar placement
         FVector head = player.location;
-        head.z += 80.0f;
+        head.Z += 80.0f;
 
         float sx, sy;
         if (!world_to_screen(head, sx, sy)) continue;

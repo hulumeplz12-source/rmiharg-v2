@@ -52,20 +52,20 @@ static void hooked_process_event(void* obj, void* func, void* params) {
     // we hook into PostRender to get the Canvas for drawing
     // PostRender's UFunction name: "ReceiveDrawHUD" or "PostRender"
 
-    int name_idx = ue4::read_prop<int>(func, ue4::g_layout.name_offset);
-    char fname[64];
-    ue4::fname_to_string(name_idx, fname, sizeof(fname));
+    FName fn = ue4::get_name(func);
+    const char* fname = ue4::fname_to_string(fn);
 
     // PostRender / ReceiveDrawHUD — the canvas is the first parameter
-    if (strcmp(fname, "PostRender") == 0 || strcmp(fname, "ReceiveDrawHUD") == 0) {
+    if (fname && (strcmp(fname, "PostRender") == 0 || strcmp(fname, "ReceiveDrawHUD") == 0)) {
         void* canvas = nullptr;
 
         // for AHUD::ReceiveDrawHUD, params = { int32 SizeX, int32 SizeY }
         // canvas is on the HUD object itself
         // for PostRender, the canvas is passed or is a member
         // try reading Canvas member from the HUD object
-        auto canvas_prop = ue4::find_property("HUD", "Canvas");
-        if (canvas_prop.offset && obj) {
+        void* hud_class = ue4::get_class(obj);
+        ue4::PropertyInfo canvas_prop = {};
+        if (hud_class && ue4::find_property(hud_class, "Canvas", canvas_prop) && canvas_prop.offset && obj) {
             canvas = *(void**)((uint8_t*)obj + canvas_prop.offset);
         }
 
@@ -212,7 +212,11 @@ static void* init_thread(void* arg) {
     // find eboot base
     uint64_t eboot_base = 0;
     uint64_t eboot_size = 0;
-    if (ps4::get_module_text("eboot.bin", &eboot_base, &eboot_size)) {
+    size_t text_size = 0;
+    void* text_ptr = ps4::get_module_text("eboot.bin", &text_size);
+    eboot_base = (uint64_t)text_ptr;
+    eboot_size = (uint64_t)text_size;
+    if (eboot_base) {
         ue4::g_eboot_base = eboot_base;
         config::log("init: eboot base = 0x%lX size = 0x%lX", eboot_base, eboot_size);
     } else {

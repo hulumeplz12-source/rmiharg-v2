@@ -7,7 +7,13 @@
 #include <string.h>
 #include <stdio.h>
 
+extern uint64_t get_time_us();  // defined in main.cpp
+
 namespace menu {
+
+// ---- wrappers for bool-returning functions used as void actions ----
+static void action_save() { config::save(); }
+static void action_load() { config::load(); }
 
 // ---- state ----
 bool g_visible = false;
@@ -417,8 +423,8 @@ void build_pages() {
         p.title = "Stats / Dev";
         p.count = 0;
         p.items[p.count++] = MENU_ACTION("Dump SDK",        features::dump_sdk);
-        p.items[p.count++] = MENU_ACTION("Save Config",     config::save);
-        p.items[p.count++] = MENU_ACTION("Load Config",     config::load);
+        p.items[p.count++] = MENU_ACTION("Save Config",     action_save);
+        p.items[p.count++] = MENU_ACTION("Load Config",     action_load);
     }
 }
 
@@ -437,14 +443,12 @@ void handle_input(const ScePadData& pad) {
     s_prev_buttons = s_curr_buttons;
     s_curr_buttons = pad.buttons;
 
-    uint64_t now = 0;
-    extern uint64_t get_time_us();
-    now = get_time_us();
+    uint64_t now = ::get_time_us();
 
     // L1+R1+D-pad Up = toggle menu
-    if (is_held((uint32_t)PadButtons::L1) &&
-        is_held((uint32_t)PadButtons::R1) &&
-        just_pressed((uint32_t)PadButtons::UP)) {
+    if (is_held((uint32_t)PAD_L1) &&
+        is_held((uint32_t)PAD_R1) &&
+        just_pressed((uint32_t)PAD_UP)) {
         g_visible = !g_visible;
         if (g_visible) {
             g_page = Page::MAIN;
@@ -460,11 +464,11 @@ void handle_input(const ScePadData& pad) {
     int total = on_main ? NUM_SECTIONS : s_pages[(int)g_page].count;
 
     // navigation
-    if (repeat_check((uint32_t)PadButtons::UP, now, 300, 100)) {
+    if (repeat_check((uint32_t)PAD_UP, now, 300, 100)) {
         g_cursor--;
         if (g_cursor < 0) g_cursor = total - 1;
     }
-    if (repeat_check((uint32_t)PadButtons::DOWN, now, 300, 100)) {
+    if (repeat_check((uint32_t)PAD_DOWN, now, 300, 100)) {
         g_cursor++;
         if (g_cursor >= total) g_cursor = 0;
     }
@@ -474,7 +478,7 @@ void handle_input(const ScePadData& pad) {
     if (g_cursor >= total) g_cursor = total - 1;
 
     // circle = back / close
-    if (just_pressed((uint32_t)PadButtons::CIRCLE)) {
+    if (just_pressed((uint32_t)PAD_CIRCLE)) {
         if (!on_main) {
             g_page = Page::MAIN;
             g_cursor = s_main_cursor;
@@ -486,7 +490,7 @@ void handle_input(const ScePadData& pad) {
     }
 
     // cross
-    if (just_pressed((uint32_t)PadButtons::CROSS)) {
+    if (just_pressed((uint32_t)PAD_CROSS)) {
         if (on_main) {
             s_main_cursor = g_cursor;
             g_page = s_sections[g_cursor].target;
@@ -510,8 +514,8 @@ void handle_input(const ScePadData& pad) {
 
     // left/right for sliders/selects (sub-pages only)
     if (!on_main) {
-        bool left  = repeat_check((uint32_t)PadButtons::LEFT, now, 400, 80);
-        bool right = repeat_check((uint32_t)PadButtons::RIGHT, now, 400, 80);
+        bool left  = repeat_check((uint32_t)PAD_LEFT, now, 400, 80);
+        bool right = repeat_check((uint32_t)PAD_RIGHT, now, 400, 80);
 
         if (left || right) {
             float dir = right ? 1.0f : -1.0f;
@@ -583,9 +587,9 @@ void draw_text(void* canvas, float x, float y, const char* text,
     for (int i = 0; i < len && i < 255; i++) wbuf[i] = (wchar_t)text[i];
     wbuf[len < 255 ? len : 255] = 0;
 
-    params.text.data = wbuf;
-    params.text.count = len + 1;
-    params.text.max = 256;
+    params.text.Data = wbuf;
+    params.text.Count = len + 1;
+    params.text.Max = 256;
     params.pos = { x, y };
     params.scale_v = { scale, scale };
     params.color = color;
@@ -594,7 +598,7 @@ void draw_text(void* canvas, float x, float y, const char* text,
     params.render_font = nullptr;
 
     static void* fn = nullptr;
-    if (!fn) fn = ue4::find_function("Canvas", "K2_DrawText");
+    if (!fn) fn = ue4::find_function(ue4::find_class("Canvas"), "K2_DrawText");
     if (fn) ue4::process_event(canvas, fn, &params);
 }
 
@@ -613,7 +617,7 @@ void draw_rect(void* canvas, float x, float y, float w, float h,
     params.color = color;
 
     static void* fn = nullptr;
-    if (!fn) fn = ue4::find_function("Canvas", "K2_DrawBox");
+    if (!fn) fn = ue4::find_function(ue4::find_class("Canvas"), "K2_DrawBox");
     if (fn) ue4::process_event(canvas, fn, &params);
 }
 
@@ -634,17 +638,17 @@ void draw_line(void* canvas, float x1, float y1, float x2, float y2,
     params.color = color;
 
     static void* fn = nullptr;
-    if (!fn) fn = ue4::find_function("Canvas", "K2_DrawLine");
+    if (!fn) fn = ue4::find_function(ue4::find_class("Canvas"), "K2_DrawLine");
     if (fn) ue4::process_event(canvas, fn, &params);
 }
 
 static void draw_badge(void* canvas, float x, float y, float w, float h,
                        FLinearColor bg, const char* text, FLinearColor text_col, float scale) {
     draw_rect(canvas, x, y, w, h, bg);
-    FLinearColor brd = { bg.r * 1.4f, bg.g * 1.4f, bg.b * 1.4f, 0.5f };
-    if (brd.r > 1.0f) brd.r = 1.0f;
-    if (brd.g > 1.0f) brd.g = 1.0f;
-    if (brd.b > 1.0f) brd.b = 1.0f;
+    FLinearColor brd = { bg.R * 1.4f, bg.G * 1.4f, bg.B * 1.4f, 0.5f };
+    if (brd.R > 1.0f) brd.R = 1.0f;
+    if (brd.G > 1.0f) brd.G = 1.0f;
+    if (brd.B > 1.0f) brd.B = 1.0f;
     draw_line(canvas, x, y, x + w, y, brd, 1.0f);
     draw_line(canvas, x, y + h, x + w, y + h, brd, 1.0f);
     draw_line(canvas, x, y, x, y + h, brd, 1.0f);
@@ -667,7 +671,7 @@ static void update_scroll(int cursor, int total, int max_vis) {
 void draw(void* canvas) {
     if (!g_visible || !canvas) return;
 
-    col_bg.a = config::g_cfg.hud.bg_alpha > 0.01f ? config::g_cfg.hud.bg_alpha : 0.92f;
+    col_bg.A = config::g_cfg.hud.bg_alpha > 0.01f ? config::g_cfg.hud.bg_alpha : 0.92f;
 
     bool on_main = (g_page == Page::MAIN);
     int total = on_main ? NUM_SECTIONS : s_pages[(int)g_page].count;
@@ -823,9 +827,9 @@ void draw(void* canvas) {
         char status[128];
         snprintf(status, sizeof(status), "HP: %.0f | %.0f, %.0f, %.0f",
                  game::g_local.health,
-                 game::g_local.location.x,
-                 game::g_local.location.y,
-                 game::g_local.location.z);
+                 game::g_local.location.X,
+                 game::g_local.location.Y,
+                 game::g_local.location.Z);
         draw_text(canvas, MENU_X + PAD_X, status_y, status, col_dim, 0.60f);
     }
 }

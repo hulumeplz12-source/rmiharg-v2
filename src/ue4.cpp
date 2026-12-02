@@ -17,6 +17,7 @@ UObjectLayout   g_uobj   = {};
 UStructLayout   g_ustruct = { 0x40, 0, 0 };  // SuperStruct=0x40 hardcoded
 FFieldLayout    g_ffield  = { 0x8, 0, 0 };    // FieldClass=0x8 hardcoded
 FPropertyLayout g_fprop   = {};
+LayoutCompat    g_layout  = {};
 
 // ---- pattern scanner ----
 static uintptr_t pattern_scan(const uint8_t* base, size_t size,
@@ -376,6 +377,16 @@ bool init_engine() {
 
     // Resolve UStruct/FField/FProperty layout
     if (!resolve_struct_layout()) return false;
+
+    // populate compat layout for features.cpp / SDK dump
+    g_layout.class_offset            = g_uobj.ClassPrivate;
+    g_layout.name_offset             = g_uobj.NamePrivate;
+    g_layout.outer_offset            = g_uobj.OuterPrivate;
+    g_layout.child_properties_offset = g_ustruct.ChildProperties;
+    g_layout.field_name_offset       = g_ffield.Name;
+    g_layout.field_next_offset       = g_ffield.Next;
+    g_layout.prop_offset_offset      = g_fprop.Offset;
+    g_layout.elem_size_offset        = g_fprop.ElementSize;
 
     config::log("ue4: engine initialized");
     return true;

@@ -11,6 +11,12 @@ typedef uint64_t SceKernelEqueue;
 typedef int ScePadHandle;
 
 // ---- UE4 core types ----
+struct FVector2D {
+    float X, Y;
+    FVector2D() : X(0), Y(0) {}
+    FVector2D(float x, float y) : X(x), Y(y) {}
+};
+
 struct FVector {
     float X, Y, Z;
     FVector() : X(0), Y(0), Z(0) {}
@@ -47,7 +53,9 @@ struct FLinearColor {
 };
 
 struct FHitResult {
-    uint8_t data[0x100]; // opaque, fields resolved at runtime
+    uint8_t data[0x100];
+
+    FVector& impact_point() { return *(FVector*)(data + 0x5C); }
 };
 
 // ---- UE4 name ----
